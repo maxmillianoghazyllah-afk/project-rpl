@@ -14,11 +14,11 @@ export function isValidEmailFormat(email: string): boolean {
 }
 
 /**
- * Validasi kelayakan password (minimal 6 karakter untuk aplikasi MVP).
+ * Validasi kelayakan password (minimal 6 karakter non-spasi untuk aplikasi MVP).
  */
 export function isValidPassword(password: string): boolean {
   if (!password || typeof password !== 'string') return false;
-  return password.length >= 6;
+  return password.trim().length >= 6;
 }
 
 /**

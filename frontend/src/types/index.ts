@@ -93,4 +93,5 @@ export interface QueueResponse {
   totalWaiting: number;
   totalInProgress: number;
   totalReady: number;
+  estimatedWaitMinutes?: number;
 }

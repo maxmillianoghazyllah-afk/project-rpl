@@ -203,6 +203,9 @@ export const SellerMenuPage: React.FC = () => {
     try {
       const updated = await api.deleteCategory(catName);
       setCategories(updated);
+      if (category.toLowerCase() === catName.toLowerCase()) {
+        setCategory(updated[0] || 'Makanan');
+      }
       showFeedback('success', `Kategori "${catName}" berhasil dihapus.`);
     } catch (err: any) {
       setCategoryError(err.message || 'Gagal menghapus kategori');

@@ -18,6 +18,40 @@ export function formatQueueNumber(sequence: number, prefix: string = 'A'): strin
 }
 
 /**
+ * Menghitung nomor urut antrean berikutnya berdasarkan nomor urut tertinggi yang ada,
+ * sehingga penghapusan antrean sebelumnya tidak memicu nomor antrean duplikat.
+ */
+export function getNextQueueSequence(existingQueueNumbers: string[]): number {
+  let maxSeq = 0;
+  for (const qNum of existingQueueNumbers) {
+    const match = String(qNum).match(/(\d+)$/);
+    if (match) {
+      const parsed = parseInt(match[1], 10);
+      if (!isNaN(parsed) && parsed > maxSeq) {
+        maxSeq = parsed;
+      }
+    }
+  }
+  return maxSeq + 1;
+}
+
+/**
+ * Menghitung estimasi waktu tunggu antrean dalam menit (Small Feature: Queue ETA).
+ */
+export function estimateQueueWaitMinutes(
+  waitingCount: number,
+  inProgressCount: number,
+  avgMinutesPerOrder: number = 4
+): number {
+  if (waitingCount < 0 || inProgressCount < 0 || avgMinutesPerOrder <= 0) {
+    throw new Error('Parameter estimasi antrean tidak valid');
+  }
+  if (waitingCount === 0 && inProgressCount === 0) return 0;
+  const effectiveLoad = waitingCount * avgMinutesPerOrder + Math.ceil(inProgressCount * (avgMinutesPerOrder * 0.5));
+  return Math.max(1, effectiveLoad);
+}
+
+/**
  * Validasi aturan alur perubahan status pembayaran QRIS.
  */
 export function isValidPaymentTransition(current: PaymentStatus, target: PaymentStatus): boolean {

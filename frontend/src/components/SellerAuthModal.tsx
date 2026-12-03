@@ -41,8 +41,8 @@ export const SellerAuthModal: React.FC<SellerAuthModalProps> = ({
 
     // 1. SETUP (Pertama Kali: Buat Password Baru)
     if (mode === 'SETUP') {
-      if (!password || password.length < 4) {
-        setError('Password minimal harus 4 karakter!');
+      if (!password || password.trim().length < 4) {
+        setError('Password minimal harus 4 karakter (tidak boleh hanya spasi)!');
         return;
       }
       if (password !== confirmPassword) {
@@ -87,8 +87,8 @@ export const SellerAuthModal: React.FC<SellerAuthModalProps> = ({
         setError('Password lama yang Anda masukkan salah!');
         return;
       }
-      if (!password || password.length < 4) {
-        setError('Password baru minimal harus 4 karakter!');
+      if (!password || password.trim().length < 4) {
+        setError('Password baru minimal harus 4 karakter (tidak boleh hanya spasi)!');
         return;
       }
       if (password !== confirmPassword) {

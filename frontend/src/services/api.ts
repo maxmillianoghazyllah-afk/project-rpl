@@ -9,6 +9,26 @@ export function sanitizeInput(str: string, maxLen = 100): string {
     .slice(0, maxLen);
 }
 
+class ClientApiError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ClientApiError';
+  }
+}
+
+async function throwIfClientError(res: Response, fallbackMsg: string): Promise<void> {
+  if (res.status >= 400 && res.status < 500) {
+    let msg = fallbackMsg;
+    try {
+      const body = await res.json();
+      if (body?.message) msg = body.message;
+    } catch {
+      // ignore non-JSON 4xx body
+    }
+    throw new ClientApiError(msg);
+  }
+}
+
 // Bug Fix Issue #7: Pencegahan crash SyntaxError saat server mengembalikan HTML (502/504/404)
 async function safeJson(res: Response): Promise<any> {
   const contentType = res.headers.get('content-type') || '';
@@ -142,7 +162,14 @@ export const api = {
 
     let list = getLocalMenus();
     if (category && category !== 'Semua') {
-      list = list.filter((m) => m.category?.toLowerCase() === category.toLowerCase());
+      if (category === 'Lainnya') {
+        list = list.filter((m) => {
+          const cat = (m.category || 'Makanan').trim().toLowerCase();
+          return cat !== 'makanan' && cat !== 'minuman';
+        });
+      } else {
+        list = list.filter((m) => m.category?.toLowerCase() === category.toLowerCase());
+      }
     }
     if (availableOnly) {
       list = list.filter((m) => m.isAvailable);
@@ -157,6 +184,7 @@ export const api = {
         headers: getHeaders('SELLER'),
         body: JSON.stringify(menuData),
       });
+      await throwIfClientError(res, 'Gagal menambahkan menu baru');
       if (res.ok) {
         const data = await res.json();
         const current = getLocalMenus();
@@ -164,6 +192,7 @@ export const api = {
         return data.menu;
       }
     } catch (err) {
+      if (err instanceof ClientApiError) throw err;
       console.warn('Backend offline, saving menu to local cache', err);
     }
 
@@ -193,6 +222,7 @@ export const api = {
         headers: getHeaders('SELLER'),
         body: JSON.stringify(menuData),
       });
+      await throwIfClientError(res, 'Gagal memperbarui menu');
       if (res.ok) {
         const data = await res.json();
         const current = getLocalMenus().map((m) => (m.id === id ? { ...m, ...data.menu } : m));
@@ -200,6 +230,7 @@ export const api = {
         return data.menu;
       }
     } catch (err) {
+      if (err instanceof ClientApiError) throw err;
       console.warn('Backend offline, updating menu in local cache', err);
     }
 
@@ -275,6 +306,7 @@ export const api = {
         headers: getHeaders('SELLER'),
         body: JSON.stringify({ name: trimmed }),
       });
+      await throwIfClientError(res, 'Gagal menambah kategori');
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.categories)) {
@@ -283,6 +315,7 @@ export const api = {
         }
       }
     } catch (err) {
+      if (err instanceof ClientApiError) throw err;
       // offline fallback
     }
 
@@ -307,6 +340,7 @@ export const api = {
         method: 'DELETE',
         headers: getHeaders('SELLER'),
       });
+      await throwIfClientError(res, 'Gagal menghapus kategori');
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.categories)) {
@@ -315,6 +349,7 @@ export const api = {
         }
       }
     } catch (err) {
+      if (err instanceof ClientApiError) throw err;
       // offline fallback
     }
 
@@ -341,6 +376,7 @@ export const api = {
         headers: getHeaders('CUSTOMER'),
         body: JSON.stringify({ items: cleanItems, customerName: cleanCustomerName }),
       });
+      await throwIfClientError(res, 'Gagal membuat pesanan');
       if (res.ok) {
         const data = await safeJson(res);
         const current = getLocalOrders();
@@ -348,6 +384,7 @@ export const api = {
         return data.order;
       }
     } catch (err) {
+      if (err instanceof ClientApiError) throw err;
       console.warn('Backend offline/database unreachable, creating order locally', err);
     }
 
@@ -451,11 +488,13 @@ export const api = {
         headers: getHeaders('SELLER'),
         body: JSON.stringify({ status }),
       });
+      await throwIfClientError(res, 'Gagal memperbarui status pesanan');
       if (res.ok) {
         const data = await res.json();
         return data.order;
       }
     } catch (err) {
+      if (err instanceof ClientApiError) throw err;
       console.warn('Backend unavailable for updateOrderStatus, updating local cache', err);
     }
 
@@ -527,8 +566,10 @@ export const api = {
         headers: getHeaders('CUSTOMER'),
         body: JSON.stringify({ proofUrl }),
       });
+      await throwIfClientError(res, 'Gagal mengonfirmasi pembayaran');
       if (res.ok) return await res.json();
     } catch (err) {
+      if (err instanceof ClientApiError) throw err;
       console.warn('Backend unavailable for confirmPayment, updating local cache', err);
     }
 
@@ -553,14 +594,20 @@ export const api = {
         headers: getHeaders('SELLER'),
         body: JSON.stringify({ action }),
       });
+      await throwIfClientError(res, 'Gagal memproses keputusan pembayaran');
       if (res.ok) return await res.json();
     } catch (err) {
+      if (err instanceof ClientApiError) throw err;
       console.warn('Backend unavailable for decidePayment, updating local cache', err);
     }
 
     const orders = getLocalOrders();
-    const existingCount = orders.filter((o) => o.queue).length;
-    const queueNumber = `A-${String(existingCount + 1).padStart(3, '0')}`;
+    const maxSeq = orders.reduce((max, o) => {
+      const match = o.queue?.queueNumber?.match(/(\d+)$/);
+      const num = match ? parseInt(match[1], 10) : 0;
+      return num > max ? num : max;
+    }, 0);
+    const queueNumber = `A-${String(maxSeq + 1).padStart(3, '0')}`;
 
     const updated = orders.map((o) => {
       if (o.id === orderId) {
@@ -622,6 +669,10 @@ export const api = {
       totalWaiting: waiting.length,
       totalInProgress: inProgress.length,
       totalReady: ready.length,
+      estimatedWaitMinutes:
+        waiting.length === 0 && inProgress.length === 0
+          ? 0
+          : Math.max(1, waiting.length * 4 + Math.ceil(inProgress.length * 2)),
     };
   },
 
@@ -632,8 +683,10 @@ export const api = {
         headers: getHeaders('SELLER'),
         body: JSON.stringify({ status }),
       });
+      await throwIfClientError(res, 'Gagal memperbarui status antrean');
       if (res.ok) return await res.json();
     } catch (err) {
+      if (err instanceof ClientApiError) throw err;
       console.warn('Backend unavailable for updateQueueStatus, updating local cache', err);
     }
 

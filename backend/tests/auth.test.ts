@@ -19,13 +19,14 @@ console.log('🧪 Menjalankan Unit Tests: Autentikasi & Hak Akses Pengguna (auth
   console.log('  ✔ [PASS] isValidEmailFormat memverifikasi struktur format email secara valid');
 }
 
-// Test 2: Validasi kekuatan password
+// Test 2: Validasi kekuatan password (menolak spasi murni)
 {
   assert.equal(isValidPassword('password123'), true);
   assert.equal(isValidPassword('123456'), true, 'Panjang 6 karakter sah');
   assert.equal(isValidPassword('12345'), false, 'Kurang dari 6 karakter harus ditolak');
   assert.equal(isValidPassword(''), false, 'Password kosong harus ditolak');
-  console.log('  ✔ [PASS] isValidPassword menerapkan syarat minimal 6 karakter');
+  assert.equal(isValidPassword('      '), false, 'Password hanya spasi (whitespace) harus ditolak');
+  console.log('  ✔ [PASS] isValidPassword menerapkan syarat minimal 6 karakter non-spasi');
 }
 
 // Test 3: Penentuan role pengguna (Default vs Eksplisit)

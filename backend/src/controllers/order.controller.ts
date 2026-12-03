@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
-import { processOrderItems, generateOrderNumber, MenuItemInput } from '../services/order.service';
+import { processOrderItems, generateOrderNumber, isValidOrderTransition, MenuItemInput } from '../services/order.service';
 
 export const createOrder = async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -139,6 +139,11 @@ export const getOrderById = async (req: AuthenticatedRequest, res: Response) => 
       return res.status(404).json({ message: 'Pesanan tidak ditemukan' });
     }
 
+    // Proteksi IDOR: jika terotentikasi sebagai CUSTOMER, hanya boleh melihat pesanan miliknya sendiri
+    if (req.user && req.user.role !== 'SELLER' && order.userId !== req.user.id) {
+      return res.status(403).json({ message: 'Akses ditolak: Anda tidak memiliki izin melihat pesanan ini' });
+    }
+
     return res.json({ order });
   } catch (error: any) {
     return res.status(500).json({ message: 'Gagal mengambil detail pesanan', error: error.message });
@@ -159,6 +164,20 @@ export const updateOrderStatus = async (req: AuthenticatedRequest, res: Response
       return res.status(400).json({ message: `Status tidak valid. Pilihan: ${validStatuses.join(', ')}` });
     }
 
+    const existingOrder = await prisma.order.findUnique({
+      where: { id },
+      include: { queue: true },
+    });
+    if (!existingOrder) {
+      return res.status(404).json({ message: 'Pesanan tidak ditemukan' });
+    }
+
+    if (!isValidOrderTransition(existingOrder.status, status)) {
+      return res.status(400).json({
+        message: `Transisi status pesanan dari "${existingOrder.status}" ke "${status}" tidak diizinkan`,
+      });
+    }
+
     const updatedOrder = await prisma.$transaction(async (tx: any) => {
       const order = await tx.order.update({
         where: { id },
@@ -170,7 +189,7 @@ export const updateOrderStatus = async (req: AuthenticatedRequest, res: Response
         let queueStatus = order.queue.status;
         if (status === 'PREPARING') queueStatus = 'IN_PROGRESS';
         else if (status === 'READY') queueStatus = 'READY';
-        else if (status === 'COMPLETED') queueStatus = 'COMPLETED';
+        else if (status === 'COMPLETED' || status === 'CANCELLED') queueStatus = 'COMPLETED';
 
         if (queueStatus !== order.queue.status) {
           await tx.queue.update({

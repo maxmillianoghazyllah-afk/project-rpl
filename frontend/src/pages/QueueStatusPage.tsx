@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Clock, CheckCircle, RefreshCw, ChefHat, BellRing, Sparkles, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Clock, CheckCircle, RefreshCw, ChefHat, BellRing, Sparkles, AlertCircle, XCircle, Timer } from 'lucide-react';
 import { api } from '../services/api';
 import { Order, QueueResponse } from '../types';
 
@@ -12,32 +12,39 @@ export const QueueStatusPage: React.FC<QueueStatusPageProps> = ({ currentOrder, 
   const [order, setOrder] = useState<Order | null>(currentOrder);
   const [queueInfo, setQueueInfo] = useState<QueueResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const activeOrderIdRef = useRef<number | undefined>(currentOrder?.id);
 
   useEffect(() => {
-    fetchLatestData();
-    const interval = setInterval(fetchLatestData, 4000); // Polling status every 4 seconds
-    return () => clearInterval(interval);
+    setOrder(currentOrder);
+    activeOrderIdRef.current = currentOrder?.id;
   }, [currentOrder]);
 
-  const fetchLatestData = async () => {
+  const fetchLatestData = useCallback(async () => {
     try {
       const qData = await api.getQueue();
       setQueueInfo(qData);
 
-      if (order?.id) {
-        const latestOrder = await api.getOrderById(order.id);
+      const targetId = activeOrderIdRef.current;
+      if (targetId) {
+        const latestOrder = await api.getOrderById(targetId);
         setOrder(latestOrder);
       } else {
-        // If no active order passed, load latest customer order
         const orders = await api.getOrders('CUSTOMER');
         if (orders.length > 0) {
           setOrder(orders[0]);
+          activeOrderIdRef.current = orders[0].id;
         }
       }
     } catch (err) {
       console.error('Error polling queue data', err);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchLatestData();
+    const interval = setInterval(fetchLatestData, 4000); // Polling status every 4 seconds
+    return () => clearInterval(interval);
+  }, [fetchLatestData, currentOrder]);
 
   const manualRefresh = async () => {
     setLoading(true);
@@ -171,11 +178,36 @@ export const QueueStatusPage: React.FC<QueueStatusPageProps> = ({ currentOrder, 
               <span className="text-base font-black text-emerald-900">{queueInfo?.totalReady || 0}</span>
             </div>
           </div>
+
+          {/* Small Feature: Estimasi Waktu Tunggu */}
+          <div className="mt-3 pt-3 border-t border-gray-100 flex items-center justify-between text-xs">
+            <span className="text-gray-500 flex items-center gap-1.5 font-medium">
+              <Timer className="w-3.5 h-3.5 text-brand-600" /> Estimasi Waktu Tunggu
+            </span>
+            <span className="font-bold text-gray-900 bg-gray-100 px-2.5 py-1 rounded-lg">
+              {queueInfo?.estimatedWaitMinutes && queueInfo.estimatedWaitMinutes > 0
+                ? `~${queueInfo.estimatedWaitMinutes} menit`
+                : 'Langsung Diproses'}
+            </span>
+          </div>
         </div>
       </div>
 
+      {/* Cancelled Order Notice */}
+      {order?.status === 'CANCELLED' && (
+        <div className="bg-red-50 border border-red-200 rounded-3xl p-5 mb-8 flex items-center gap-3 text-red-800">
+          <XCircle className="w-6 h-6 text-red-600 flex-shrink-0" />
+          <div>
+            <h3 className="text-sm font-bold">Pesanan Dibatalkan</h3>
+            <p className="text-xs text-red-700 mt-0.5">
+              Pembayaran ditolak atau pesanan dibatalkan. Silakan buat pesanan baru dari katalog menu.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Order Progress Stepper */}
-      {order && (
+      {order && order.status !== 'CANCELLED' && (
         <div className="bg-white rounded-3xl p-6 border border-gray-200 shadow-sm mb-8">
           <h2 className="text-base font-bold text-gray-900 mb-6 flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-brand-600" /> Tahapan Proses Pesanan

@@ -7,6 +7,7 @@ import { MenuPage } from './pages/MenuPage';
 import { CartPage } from './pages/CartPage';
 import { PaymentInstructionPage } from './pages/PaymentInstructionPage';
 import { QueueStatusPage } from './pages/QueueStatusPage';
+import { OrderHistoryPage } from './pages/OrderHistoryPage';
 import { SellerDashboardPage } from './pages/seller/SellerDashboardPage';
 import { SellerMenuPage } from './pages/seller/SellerMenuPage';
 import { SellerQueueDisplayPage } from './pages/seller/SellerQueueDisplayPage';
@@ -43,8 +44,11 @@ function parseUrlRoute(): { role: UserRole; tab: string; isProtected: boolean } 
   if (path === '/cart') {
     return { role: 'CUSTOMER', tab: 'cart', isProtected: false };
   }
-  if (path === '/queue' || path === '/history') {
+  if (path === '/queue') {
     return { role: 'CUSTOMER', tab: 'queue', isProtected: false };
+  }
+  if (path === '/history') {
+    return { role: 'CUSTOMER', tab: 'history', isProtected: false };
   }
   if (path === '/payment') {
     return { role: 'CUSTOMER', tab: 'payment', isProtected: false };
@@ -287,6 +291,15 @@ export const App: React.FC = () => {
               {currentTab === 'queue' && (
                 <QueueStatusPage
                   currentOrder={activeOrder}
+                  onNavigateToMenu={() => navigateToTab('menu', 'CUSTOMER')}
+                />
+              )}
+              {currentTab === 'history' && (
+                <OrderHistoryPage
+                  onSelectOrder={(ord) => {
+                    updateActiveOrder(ord);
+                    navigateToTab(ord.status === 'WAITING_PAYMENT' ? 'payment' : 'queue', 'CUSTOMER');
+                  }}
                   onNavigateToMenu={() => navigateToTab('menu', 'CUSTOMER')}
                 />
               )}

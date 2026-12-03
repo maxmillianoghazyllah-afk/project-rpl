@@ -1,7 +1,12 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
-import { isValidQueueTransition, mapQueueStatusToOrderStatus, QueueStatus } from '../services/queue.service';
+import {
+  isValidQueueTransition,
+  mapQueueStatusToOrderStatus,
+  estimateQueueWaitMinutes,
+  QueueStatus,
+} from '../services/queue.service';
 
 export const getQueue = async (req: Request, res: Response) => {
   try {
@@ -19,13 +24,17 @@ export const getQueue = async (req: Request, res: Response) => {
 
     const currentInProgress = (queues as any[]).find((q: any) => q.status === 'IN_PROGRESS');
     const lastReady = (queues as any[]).filter((q: any) => q.status === 'READY').pop();
+    const totalWaiting = (queues as any[]).filter((q: any) => q.status === 'WAITING').length;
+    const totalInProgress = (queues as any[]).filter((q: any) => q.status === 'IN_PROGRESS').length;
+    const totalReady = (queues as any[]).filter((q: any) => q.status === 'READY').length;
 
     return res.json({
       queues,
       currentProcessingNumber: currentInProgress ? currentInProgress.queueNumber : (lastReady ? lastReady.queueNumber : '-'),
-      totalWaiting: (queues as any[]).filter((q: any) => q.status === 'WAITING').length,
-      totalInProgress: (queues as any[]).filter((q: any) => q.status === 'IN_PROGRESS').length,
-      totalReady: (queues as any[]).filter((q: any) => q.status === 'READY').length,
+      totalWaiting,
+      totalInProgress,
+      totalReady,
+      estimatedWaitMinutes: estimateQueueWaitMinutes(totalWaiting, totalInProgress),
     });
   } catch (error: any) {
     return res.status(500).json({ message: 'Gagal mengambil data antrean', error: error.message });

@@ -4,6 +4,7 @@ import {
   calculateOrderTotal,
   processOrderItems,
   generateOrderNumber,
+  isValidOrderTransition,
   MenuItemInput,
 } from '../src/services/order.service';
 
@@ -96,6 +97,17 @@ console.log('🧪 Menjalankan Unit Tests: Fitur 1 - Pemesanan & Kalkulasi Pesana
   const res = processOrderItems(inputWithNotes);
   assert.equal(res.items[0].notes, 'Jangan terlalu pedas, telur setengah matang');
   console.log('  ✔ [PASS] processOrderItems menyimpan catatan khusus pesanan mahasiswa dengan benar');
+}
+
+// Test 9: Validasi transisi status pesanan (Bug Fix #13)
+{
+  assert.equal(isValidOrderTransition('WAITING_PAYMENT', 'CONFIRMED'), true);
+  assert.equal(isValidOrderTransition('CONFIRMED', 'PREPARING'), true);
+  assert.equal(isValidOrderTransition('PREPARING', 'READY'), true);
+  assert.equal(isValidOrderTransition('READY', 'COMPLETED'), true);
+  assert.equal(isValidOrderTransition('COMPLETED', 'WAITING_PAYMENT'), false, 'Status selesai tidak boleh mundur');
+  assert.equal(isValidOrderTransition('CANCELLED', 'CONFIRMED'), false, 'Pesanan batal tidak boleh dikonfirmasi');
+  console.log('  ✔ [PASS] isValidOrderTransition mencegah perubahan status pesanan ilegal');
 }
 
 console.log('🎉 Seluruh Unit Test Fitur 1 (Order Service) BERHASIL LULUS!\n');

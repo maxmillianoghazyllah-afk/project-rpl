@@ -105,6 +105,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <Clock className="w-4 h-4" />
                   Pantau Antrean
                 </button>
+                <button
+                  onClick={() => setCurrentTab('history')}
+                  className={`px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition ${
+                    currentTab === 'history'
+                      ? 'bg-brand-50 text-brand-600'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                  }`}
+                >
+                  <History className="w-4 h-4" />
+                  Riwayat
+                </button>
               </>
             ) : (
               <>
@@ -223,6 +234,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Clock className="w-4 h-4 mb-0.5" />
               Antrean
+            </button>
+            <button
+              onClick={() => setCurrentTab('history')}
+              className={`p-2 flex flex-col items-center ${currentTab === 'history' ? 'text-brand-600' : 'text-gray-500'}`}
+            >
+              <History className="w-4 h-4 mb-0.5" />
+              Riwayat
             </button>
           </>
         ) : (

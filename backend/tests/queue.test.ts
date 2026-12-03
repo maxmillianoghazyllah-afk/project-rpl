@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {
   formatQueueNumber,
+  getNextQueueSequence,
+  estimateQueueWaitMinutes,
   isValidPaymentTransition,
   isValidQueueTransition,
   mapQueueStatusToOrderStatus,
@@ -55,6 +57,22 @@ console.log('🧪 Menjalankan Unit Tests: Fitur 2 - Pembayaran QRIS & Manajemen 
   assert.equal(mapQueueStatusToOrderStatus('READY'), 'READY');
   assert.equal(mapQueueStatusToOrderStatus('COMPLETED'), 'COMPLETED');
   console.log('  ✔ [PASS] mapQueueStatusToOrderStatus menyinkronkan status pesanan secara presisi');
+}
+
+// Test 6: Penomoran antrean anti-duplikat setelah penghapusan (Bug Fix #14)
+{
+  assert.equal(getNextQueueSequence([]), 1);
+  assert.equal(getNextQueueSequence(['A-001', 'A-003']), 4, 'Jika A-002 dihapus, urutan berikutnya harus A-004 (bukan duplikat A-003)');
+  assert.equal(formatQueueNumber(getNextQueueSequence(['A-001', 'A-003'])), 'A-004');
+  console.log('  ✔ [PASS] getNextQueueSequence mencegah duplikasi nomor antrean setelah penghapusan');
+}
+
+// Test 7: Estimasi waktu tunggu antrean (Small Feature #2)
+{
+  assert.equal(estimateQueueWaitMinutes(0, 0), 0);
+  assert.equal(estimateQueueWaitMinutes(2, 1), 10); // 2*4 + ceil(1*2) = 10 menit
+  assert.throws(() => estimateQueueWaitMinutes(-1, 0), /tidak valid/);
+  console.log('  ✔ [PASS] estimateQueueWaitMinutes menghitung estimasi waktu tunggu antrean secara akurat');
 }
 
 console.log('🎉 Seluruh Unit Test Fitur 2 (Queue Service) BERHASIL LULUS!\n');

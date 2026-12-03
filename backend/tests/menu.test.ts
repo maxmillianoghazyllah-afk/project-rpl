@@ -71,10 +71,19 @@ console.log('🧪 Menjalankan Unit Tests: Manajemen Menu Kantin (menu.test.ts)..
   assert.equal(searchResults.length, 1);
   assert.equal(searchResults[0].name, 'Nasi Goreng Spesial');
 
-  // Filter kategori "Lainnya" (Menyaring selain Makanan & Minuman, misal Camilan)
-  const others = filterMenuList(sampleMenus, 'Lainnya');
-  assert.equal(others.length, 1);
+  // Filter kategori "Lainnya" (Menyaring selain Makanan & Minuman, misal Camilan/Cemilan & kategori kustom)
+  const others = filterMenuList(
+    [
+      ...sampleMenus,
+      { name: 'Risoles Mayo', category: 'Cemilan', description: 'Gorengan hangat', isAvailable: true },
+      { name: 'Puding Cokelat', category: 'Dessert', description: 'Penutup manis', isAvailable: true },
+    ],
+    'Lainnya'
+  );
+  assert.equal(others.length, 3);
   assert.equal(others[0].name, 'Pisang Cokelat Keju');
+  assert.equal(others[1].name, 'Risoles Mayo');
+  assert.equal(others[2].name, 'Puding Cokelat');
 
   console.log('  ✔ [PASS] filterMenuList menyaring kategori, pencarian, dan stok secara presisi');
 }

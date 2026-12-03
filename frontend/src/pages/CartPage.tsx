@@ -114,8 +114,13 @@ export const CartPage: React.FC<CartPageProps> = ({ onNavigateToMenu, onOrderCre
                 {/* Counter Controls */}
                 <div className="flex items-center gap-2 bg-gray-50 p-1.5 rounded-xl border border-gray-200">
                   <button
-                    onClick={() => updateQuantity(menu.id, -1)}
+                    onClick={() =>
+                      quantity <= 1
+                        ? setDeleteConfirmItem({ id: menu.id, name: menu.name })
+                        : updateQuantity(menu.id, -1)
+                    }
                     className="w-7 h-7 bg-white rounded-lg flex items-center justify-center text-gray-600 hover:text-gray-900 shadow-sm border border-gray-100 active:scale-95"
+                    title={quantity <= 1 ? 'Hapus item dari keranjang' : 'Kurangi jumlah'}
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
@@ -143,11 +148,17 @@ export const CartPage: React.FC<CartPageProps> = ({ onNavigateToMenu, onOrderCre
                 <FileText className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
                 <input
                   type="text"
+                  maxLength={150}
                   value={notes || ''}
                   onChange={(e) => updateNotes(menu.id, e.target.value)}
                   placeholder="Tambah catatan pesanan (contoh: Tidak pedas, es sedikit, pisah sambal)..."
                   className="flex-1 px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 placeholder-gray-400 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none transition"
                 />
+                {notes && (
+                  <span className="text-[10px] text-gray-400 font-mono flex-shrink-0">
+                    {notes.length}/150
+                  </span>
+                )}
               </div>
             </div>
           ))}

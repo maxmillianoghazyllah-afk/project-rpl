@@ -2,7 +2,7 @@ import { Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { canTransitionPaymentStatus, PaymentStatus } from '../services/payment.service';
-import { formatQueueNumber } from '../services/queue.service';
+import { formatQueueNumber, getNextQueueSequence } from '../services/queue.service';
 
 export const confirmPayment = async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -24,6 +24,16 @@ export const confirmPayment = async (req: AuthenticatedRequest, res: Response) =
 
     if (payment.status === 'PAID') {
       return res.status(400).json({ message: 'Pembayaran ini sudah dikonfirmasi dan disetujui sebelumnya' });
+    }
+
+    if (payment.status === 'REJECTED' || payment.status === 'CANCELLED' || payment.order.status === 'CANCELLED') {
+      return res.status(400).json({
+        message: 'Pesanan atau pembayaran telah dibatalkan/ditolak dan tidak dapat dikonfirmasi lagi',
+      });
+    }
+
+    if (req.user && req.user.role !== 'SELLER' && payment.order.userId !== req.user.id) {
+      return res.status(403).json({ message: 'Akses ditolak: Anda tidak berhak mengonfirmasi pesanan ini' });
     }
 
     const updatedPayment = await prisma.payment.update({
@@ -95,8 +105,8 @@ export const decidePayment = async (req: AuthenticatedRequest, res: Response) =>
 
         let queue = order.queue;
         if (!queue) {
-          const totalQueuesToday = await tx.queue.count();
-          const nextSequence = totalQueuesToday + 1;
+          const existingQueues = await tx.queue.findMany({ select: { queueNumber: true } });
+          const nextSequence = getNextQueueSequence(existingQueues.map((q: any) => q.queueNumber));
           const queueNumber = formatQueueNumber(nextSequence);
 
           queue = await tx.queue.create({

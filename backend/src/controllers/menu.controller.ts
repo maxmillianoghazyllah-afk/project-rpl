@@ -14,7 +14,11 @@ export const getMenus = async (req: Request, res: Response) => {
 
     const where: any = {};
     if (category && typeof category === 'string' && category !== 'Semua') {
-      where.category = category;
+      if (category === 'Lainnya') {
+        where.category = { notIn: ['Makanan', 'Minuman', 'makanan', 'minuman'] };
+      } else {
+        where.category = category;
+      }
     }
     if (availableOnly === 'true') {
       where.isAvailable = true;
@@ -52,23 +56,34 @@ export const getMenuById = async (req: Request, res: Response) => {
 export const createMenu = async (req: Request, res: Response) => {
   try {
     const { name, description, price, imageUrl, category, isAvailable } = req.body;
+    const numericPrice = typeof price === 'number' ? price : Number(String(price ?? '').trim());
+    if (!Number.isFinite(numericPrice) || !Number.isInteger(numericPrice)) {
+      return res.status(400).json({ message: 'Harga menu harus berupa bilangan bulat yang valid' });
+    }
 
     // Validasi data menu menggunakan menu.service
     const validation = validateMenuData({
       name,
-      price: parseInt(price, 10),
+      price: numericPrice,
       category,
       description,
     });
+
+    const parsedAvailable =
+      isAvailable === undefined
+        ? true
+        : typeof isAvailable === 'string'
+        ? isAvailable.toLowerCase() !== 'false'
+        : Boolean(isAvailable);
 
     const menu = await prisma.menu.create({
       data: {
         name: name.trim(),
         description: description ? description.trim() : '',
-        price: parseInt(price, 10),
+        price: numericPrice,
         imageUrl: imageUrl ? imageUrl.trim() : '',
         category: validation.normalizedCategory,
-        isAvailable: isAvailable !== undefined ? Boolean(isAvailable) : true,
+        isAvailable: parsedAvailable,
       },
     });
 
@@ -85,6 +100,11 @@ export const updateMenu = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'ID menu tidak valid' });
     }
 
+    const existing = await prisma.menu.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ message: 'Menu tidak ditemukan' });
+    }
+
     const { name, description, price, imageUrl, category, isAvailable } = req.body;
 
     const dataToUpdate: any = {};
@@ -94,17 +114,27 @@ export const updateMenu = async (req: Request, res: Response) => {
       }
       dataToUpdate.name = name.trim();
     }
-    if (description !== undefined) dataToUpdate.description = description.trim();
+    if (description !== undefined) dataToUpdate.description = String(description).trim();
     if (price !== undefined) {
-      const parsedPrice = parseInt(price, 10);
-      if (isNaN(parsedPrice) || parsedPrice <= 0) {
-        return res.status(400).json({ message: 'Harga menu harus lebih dari 0' });
+      const parsedPrice = typeof price === 'number' ? price : Number(String(price).trim());
+      if (!Number.isFinite(parsedPrice) || !Number.isInteger(parsedPrice) || parsedPrice <= 0) {
+        return res.status(400).json({ message: 'Harga menu harus berupa bilangan bulat lebih dari 0' });
       }
       dataToUpdate.price = parsedPrice;
     }
-    if (imageUrl !== undefined) dataToUpdate.imageUrl = imageUrl.trim();
-    if (category !== undefined) dataToUpdate.category = category.trim();
-    if (isAvailable !== undefined) dataToUpdate.isAvailable = Boolean(isAvailable);
+    if (imageUrl !== undefined) dataToUpdate.imageUrl = String(imageUrl).trim();
+    if (category !== undefined) {
+      const catCheck = validateMenuData({
+        name: dataToUpdate.name || existing.name,
+        price: dataToUpdate.price ?? existing.price,
+        category: String(category),
+      });
+      dataToUpdate.category = catCheck.normalizedCategory;
+    }
+    if (isAvailable !== undefined) {
+      dataToUpdate.isAvailable =
+        typeof isAvailable === 'string' ? isAvailable.toLowerCase() !== 'false' : Boolean(isAvailable);
+    }
 
     const updatedMenu = await prisma.menu.update({
       where: { id },

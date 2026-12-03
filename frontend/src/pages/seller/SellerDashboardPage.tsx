@@ -33,6 +33,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterTab, setFilterTab] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [actionLoading, setActionLoading] = useState<number | null>(null);
 
   // QRIS Custom Upload states
@@ -115,20 +116,32 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   };
 
   const filteredOrders = orders.filter((ord) => {
-    if (filterTab === 'need_confirmation') {
-      return ord.status === 'WAITING_PAYMENT' && ord.payment?.status === 'PENDING';
-    }
-    if (filterTab === 'in_progress') {
-      return ord.status === 'CONFIRMED' || ord.status === 'PREPARING';
-    }
-    if (filterTab === 'ready') {
-      return ord.status === 'READY';
-    }
-    if (filterTab === 'completed') {
-      return ord.status === 'COMPLETED';
-    }
-    return true;
+    const matchesTab =
+      filterTab === 'need_confirmation'
+        ? ord.status === 'WAITING_PAYMENT' && ord.payment?.status === 'PENDING'
+        : filterTab === 'in_progress'
+        ? ord.status === 'CONFIRMED' || ord.status === 'PREPARING'
+        : filterTab === 'ready'
+        ? ord.status === 'READY'
+        : filterTab === 'completed'
+        ? ord.status === 'COMPLETED'
+        : true;
+
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      ord.orderNumber.toLowerCase().includes(q) ||
+      (ord.user?.name || '').toLowerCase().includes(q) ||
+      (ord.queue?.queueNumber || '').toLowerCase().includes(q);
+
+    return matchesTab && matchesSearch;
   });
+
+  const paidRevenue = orders
+    .filter((o) => o.payment?.status === 'PAID' || ['CONFIRMED', 'PREPARING', 'READY', 'COMPLETED'].includes(o.status))
+    .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+  const activeQueueCount = orders.filter((o) => ['CONFIRMED', 'PREPARING', 'READY'].includes(o.status)).length;
+  const completedCount = orders.filter((o) => o.status === 'COMPLETED').length;
 
   const countNeedConfirm = orders.filter(
     (o) => o.status === 'WAITING_PAYMENT' && o.payment?.status === 'PENDING'
@@ -203,8 +216,40 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex gap-2 overflow-x-auto pb-2 mb-6">
+      {/* Small Feature: Ringkasan Penjualan & Pencarian Pesanan */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
+            <DollarSign className="w-5 h-5" />
+          </div>
+          <div>
+            <span className="text-[11px] font-semibold text-gray-500 block">Pendapatan Terverifikasi</span>
+            <span className="text-base font-black text-gray-900">Rp {paidRevenue.toLocaleString('id-ID')}</span>
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center flex-shrink-0">
+            <Clock className="w-5 h-5" />
+          </div>
+          <div>
+            <span className="text-[11px] font-semibold text-gray-500 block">Antrean Aktif Dapur</span>
+            <span className="text-base font-black text-gray-900">{activeQueueCount} pesanan</span>
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
+            <CheckCircle className="w-5 h-5" />
+          </div>
+          <div>
+            <span className="text-[11px] font-semibold text-gray-500 block">Pesanan Selesai</span>
+            <span className="text-base font-black text-gray-900">{completedCount} transaksi</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Tabs & Search */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
+      <div className="flex gap-2 overflow-x-auto pb-2 md:pb-0">
         <button
           onClick={() => setFilterTab('all')}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
@@ -258,6 +303,18 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         >
           Selesai
         </button>
+      </div>
+
+      <div className="relative w-full md:w-72">
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Cari nama, no. order, atau antrean..."
+          className="w-full pl-9 pr-3 py-2 bg-white border border-gray-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none shadow-sm"
+        />
+      </div>
       </div>
 
       {/* Orders Grid */}

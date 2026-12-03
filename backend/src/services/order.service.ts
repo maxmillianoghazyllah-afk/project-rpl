@@ -85,6 +85,24 @@ export function processOrderItems(rawItems: MenuItemInput[]): OrderCalculationRe
 }
 
 /**
+ * Validasi aturan transisi status pesanan agar tidak melompat ilegal atau mundur.
+ */
+export function isValidOrderTransition(current: string, target: string): boolean {
+  if (current === target) return true;
+
+  const validTransitions: Record<string, string[]> = {
+    WAITING_PAYMENT: ['CONFIRMED', 'CANCELLED'],
+    CONFIRMED: ['PREPARING', 'COMPLETED', 'CANCELLED'],
+    PREPARING: ['READY', 'COMPLETED'],
+    READY: ['COMPLETED'],
+    COMPLETED: [],
+    CANCELLED: [],
+  };
+
+  return validTransitions[current]?.includes(target) ?? false;
+}
+
+/**
  * Menghasilkan nomor pesanan unik dengan format ORD-YYYYMMDD-XXXX
  */
 export function generateOrderNumber(date: Date = new Date(), randomSuffix?: number): string {
